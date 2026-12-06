@@ -105,9 +105,14 @@ def load_map(text, source):
     return data.get("settings", {}), features
 
 
+# A repo's or a user's git config can colour the output, hand the diff to another program, or convert files
+# before comparing them. Any of these can hide a changed line, so every diff call switches them off.
+DIFF_SAFE = ["--no-color", "--no-ext-diff", "--no-textconv", "--no-relative"]
+
+
 def changed_files(base, worktree):
     """(status, path) pairs. Renames count as a delete of the old path and an add of the new one."""
-    args = ["diff", "--name-status", "-M", "-z"]
+    args = ["diff", *DIFF_SAFE, "--name-status", "-M", "-z"]
     args += [base] if worktree else [f"{base}...HEAD"]
     rows = []
     fields = git(*args).stdout.split("\0")
@@ -129,18 +134,36 @@ def ls_files(*args):
     return [p for p in git("ls-files", "-z", *args).stdout.split("\0") if p]
 
 
-def diff_lines(base, worktree, path, sign):
-    args = ["diff", "-U0"]
+def diff_lines(base, worktree, path):
+    """(added, removed) lines of one file, as git sees them.
+
+    Git ends a line at LF only. Python's splitlines() also ends one at a form feed, a bare carriage return and
+    U+2028, which would hide whatever follows on the same git line, so the output is read as bytes and split on LF.
+    --text makes git show line changes for a binary file, or one that .gitattributes marks as not diffable.
+    """
+    args = ["git", "diff", *DIFF_SAFE, "--text", "-U0"]
     args += [base] if worktree else [f"{base}...HEAD"]
-    lines, in_hunk = [], False
-    for line in git(*args, "--", path, check=False).stdout.splitlines():
-        if line.startswith("diff --git"):
-            in_hunk = False
-        elif line.startswith("@@"):
+    result = subprocess.run([*args, "--", f":(literal){path}"], capture_output=True)
+    if result.returncode != 0:
+        raise MapError(f"git diff of {path} failed: {result.stderr.decode('utf-8', 'replace').strip()}")
+    added, removed, in_hunk = [], [], False
+    for line in result.stdout.decode("utf-8", "replace").split("\n"):
+        if line.startswith("@@"):
             in_hunk = True
-        elif in_hunk and line.startswith(sign):
-            lines.append(line[1:])
-    return lines
+        elif in_hunk and line.startswith("+"):
+            added.append(line[1:])
+        elif in_hunk and line.startswith("-"):
+            removed.append(line[1:])
+    return added, removed
+
+
+def is_marker_line(line, skip_patterns):
+    """A whole line that is a skip marker, such as a decorator or an attribute, and nothing else.
+
+    Removing one only makes a test run again. A skip pattern that matches inside a line of code does not count,
+    because removing that line can remove a check.
+    """
+    return line.strip().startswith(("@", "#[", "[")) and any(re.search(p, line) for p in skip_patterns)
 
 
 def needs_person(report, approved, code, message):
@@ -245,15 +268,27 @@ def check(base, map_path, worktree=False, run=False, promises_approved=False):
         is_test = matches(file, test_paths)
         if is_test and status in ("D", "T"):
             needs_person(report, promises_approved, "TEST-REMOVED", f"{file} was deleted, moved or replaced")
+        if is_test and status == "A":
+            report.notes.append(f"New test file, checked only for skip markers: {file}. Read it, because a new file can still change how existing tests run.")
         if is_test and status not in ("D", "T"):
-            for line in diff_lines(base, worktree, file, "+"):
-                if any(re.search(p, line) for p in skip_patterns):
-                    needs_person(report, promises_approved, "TEST-WEAKENED", f"{file}: skip or focus marker added: {line.strip()}")
-            # Removing a skip marker or a blank line strengthens a test or changes nothing, so it needs no person.
-            removed = [ln for ln in diff_lines(base, worktree, file, "-")
-                       if ln.strip() and not any(re.search(p, ln) for p in skip_patterns)]
-            if status == "M" and removed:
+            added, removed = diff_lines(base, worktree, file)
+            markers = [ln for ln in added if any(re.search(p, ln) for p in skip_patterns)]
+            for line in markers:
+                needs_person(report, promises_approved, "TEST-WEAKENED", f"{file}: skip or focus marker added: {line.strip()}")
+            # Any change to an existing test file needs a person. An added line can switch a test off: an early
+            # return above an assert, a later definition that replaces an earlier one, or a blank line inside an
+            # expected value. Where a line lands does not tell these apart from a new test. The one change let
+            # through is removing a whole skip marker line, which only makes a test run again.
+            no_lines = not added and not removed
+            removed = [ln for ln in removed if not is_marker_line(ln, skip_patterns)]
+            if status == "A":
+                pass
+            elif removed:
                 needs_person(report, promises_approved, "TEST-EDITED", f"{file}: existing test lines changed or removed")
+            elif len(added) > len(markers):
+                needs_person(report, promises_approved, "TEST-EDITED", f"{file}: lines added to an existing test file")
+            elif no_lines:
+                needs_person(report, promises_approved, "TEST-EDITED", f"{file}: changed with no line change, such as its file mode")
         owners = [f for f in features if matches(file, f["code"])]
         if is_test and not owners and status != "D":
             owners = features
@@ -273,8 +308,8 @@ def check(base, map_path, worktree=False, run=False, promises_approved=False):
             report.fail("NO-PROMISE", f"{feature['id']} has no must_stay_true lines")
 
     if run:
-        if any(f.startswith(("MAP-WEAKENED", "STALE-MAP", "TEST-EDITED")) for f in report.failures):
-            report.notes.append("Proofs not run, because the map itself failed a check.")
+        if any(f.startswith(("MAP-WEAKENED", "STALE-MAP", "TEST-EDITED", "TEST-WEAKENED")) for f in report.failures):
+            report.notes.append("Proofs not run, because the map or a test file failed a check.")
         else:
             run_proofs(touched, settings, report)
     elif touched:

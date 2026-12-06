@@ -5,7 +5,7 @@ description: "Procedure for keeping a repo's important features from regressing,
 
 # Feature map
 
-Tests that pass show the checked behaviour still works. They do not show which behaviour matters, or whether this change touched it. A feature map records both in a file the repo owns. It also flags a deleted, skipped or edited test for a person. It does not judge a test edit, and its skip patterns are a tripwire, not a defence.
+Tests that pass show the checked behaviour still works. They do not show which behaviour matters, or whether this change touched it. A feature map records both in a file the repo owns. It also flags a deleted or skipped test, and any change to an existing test file, for a person. In a new test file it looks only for skip markers, and a new file can still replace or patch an existing test. It does not judge the change, and its skip patterns are a tripwire, not a defence.
 
 Each entry says what must stay true, where the code lives, and what proves it. A script then matches a change to its features, runs their proof, and fails on gaps. No feature map replaces reading the code. It catches broken promises, not poor design.
 
@@ -46,8 +46,8 @@ python <skill>/scripts/check_feature_map.py --base origin/main --worktree --run
 | `PROOF-FAILED` | A touched feature's proof failed | Fix the code. Do not change the test until you know which is wrong |
 | `NO-PROOF`, `NO-PROMISE` | A touched feature is incomplete | Complete the entry |
 | `TEST-REMOVED` | A test was deleted or moved | Needs human approval |
-| `TEST-WEAKENED` | A skip or focus marker was added | Remove it, or get human approval |
-| `TEST-EDITED` | An existing test line was changed or removed | Needs human approval. Proofs do not run. Adding new tests, or removing a skip marker, is fine |
+| `TEST-WEAKENED` | A skip or focus marker was added | Remove it, or get human approval. Proofs do not run |
+| `TEST-EDITED` | A line in an existing test file was changed, removed or added | Needs human approval. Proofs do not run. Blank lines, binary files and file mode changes count too. An added line counts because it can switch a test off, such as an early return above an assertion. Two changes pass: a new test file, which the report names in a note for you to read, and removing a line that is only a skip marker, such as a decorator |
 | `MAP-WEAKENED` | A promise, code path, proof, feature or setting was changed or removed, a proof was added, or `ignore` grew | Needs human approval. The proofs do not run, so a changed proof cannot vouch for itself |
 | `STALE-MAP` | A code path matches no file. A folder must be written with `/**` | Fix the map |
 | Exit 2, `ERROR` | The map or git could not be read | Fix the error. This is not a pass |
@@ -60,9 +60,9 @@ Report which features were touched, their promises, which proofs ran, and the re
 
 ## Rules
 
-- **An agent never weakens the map to get a pass.** Removing a promise, narrowing a code path, changing or adding a proof, changing settings, or skipping, editing or deleting a test all need a person. Adding a promise, a code path or a new test is fine. A new proof needs a person because it runs unreviewed. Passing tests can be reached by removing what they check, so the check treats that as the failure.
+- **An agent never weakens the map to get a pass.** Removing a promise, narrowing a code path, changing or adding a proof, changing settings, or skipping or deleting a test, or changing an existing test file in any way, all need a person. Adding a promise or a code path is fine. A new test file passes the check, which looks in it only for skip markers, so the report names it for a person to read. A new test added to an existing file needs a person, because the check cannot tell it from a line that switches a test off. A new proof needs a person because it runs unreviewed. Passing tests can be reached by removing what they check, so the check treats that as the failure.
 - **Change a promise on purpose, never by accident.** If the requested work really changes the behaviour, say which promise changes and get approval first.
-- **Add a promise when you fix a regression.** Each repeat bug adds one line and one proof. That is how the map grows, rather than by a big documentation effort.
+- **Add a promise when you fix a regression.** Each repeat bug adds one line and one proof. Put the new test in a new file, or expect the check to ask for a person. That is how the map grows, rather than by a big documentation effort.
 - **Enforce it in CI, not only locally.** Run the check on every pull request and make it required. Protect `features.toml`, the tests and the check itself with required code-owner review. See `references/ci.md`. Without that, a person can see these changes only if they look.
 - **Only CI passes `--promises-approved`,** behind required code-owner review. An agent passing it locally proves nothing.
 - **Keep some checks out of reach.** Where you can, keep a few black-box checks outside the repo, or in a path the agent cannot edit, and run them against the running system.

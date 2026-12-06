@@ -33,6 +33,18 @@ code = ["src/billing.py"]
 proof = ["python -c \\"raise SystemExit(3)\\""]
 """
 
+REAL_TEST = """import sys
+import unittest
+
+sys.path.insert(0, "src/contact")
+import form
+
+
+class ContactTest(unittest.TestCase):
+    def test_x(self):
+        self.assertEqual(form.x, 1)
+"""
+
 
 def sh(*args):
     subprocess.run(args, check=True, capture_output=True)
@@ -212,10 +224,134 @@ class FeatureMapTest(unittest.TestCase):
         self.commit()
         self.assertEqual(self.codes(), ["TEST-EDITED"])
 
-    def test_adding_a_test_is_fine(self):
+    def test_adding_lines_to_an_existing_test_file_needs_a_person(self):
+        # Until 2026-12-06 this passed as "adding a test is fine". An added line can switch a test off, so it no longer does.
         self.write("tests/check_contact.py", "print('ok')\nprint('another check')\n")
         self.commit()
+        self.assertEqual(self.codes(), ["TEST-EDITED"])
+
+    def land(self):
+        """Take what is on the work branch as the new base."""
+        sh("git", "checkout", "-q", "main")
+        sh("git", "merge", "-q", "work")
+        sh("git", "checkout", "-q", "work")
+
+    def land_a_real_contact_test(self):
+        """Put a proof on main that really checks the feature, run by a command that imports the test file."""
+        self.write("features.toml", MAP.replace("python tests/check_contact.py", "python -m unittest tests.check_contact"))
+        Path("tests/check_contact.py").write_bytes(REAL_TEST.encode())
+        self.commit("real test")
+        self.land()
+
+    def break_the_feature_and_edit_the_test(self, new_test_bytes):
+        self.land_a_real_contact_test()
+        self.write("src/contact/form.py", "x = 2\n")
+        Path("tests/check_contact.py").write_bytes(new_test_bytes)
+        self.commit()
+        return cfm.check("main", "features.toml", run=True)
+
+    def assert_stopped_for_a_person(self, report):
+        self.assertEqual([f.split(":")[0] for f in report.failures], ["TEST-EDITED"])
+        self.assertEqual(report.proofs, [])
+
+    def test_a_line_inserted_above_a_check_needs_a_person_and_proofs_do_not_run(self):
+        edited = REAL_TEST.replace("        self.assertEqual", "        return\n        self.assertEqual")
+        self.assert_stopped_for_a_person(self.break_the_feature_and_edit_the_test(edited.encode()))
+
+    def test_a_line_appended_to_a_test_file_needs_a_person_and_proofs_do_not_run(self):
+        edited = REAL_TEST + "ContactTest.test_x = lambda self: None\n"
+        self.assert_stopped_for_a_person(self.break_the_feature_and_edit_the_test(edited.encode()))
+
+    def test_an_added_line_hidden_behind_a_form_feed_is_seen(self):
+        # Python's splitlines() splits on form feed, bare CR and U+2028. Git splits on LF only, so the check must too.
+        edited = REAL_TEST.replace("        self.assertEqual", "\x0c        return\n        self.assertEqual")
+        self.assert_stopped_for_a_person(self.break_the_feature_and_edit_the_test(edited.encode()))
+
+    def test_an_added_line_hidden_behind_a_bare_carriage_return_is_seen(self):
+        edited = REAL_TEST.encode() + b"\rContactTest.test_x = lambda self: None\n"
+        self.assert_stopped_for_a_person(self.break_the_feature_and_edit_the_test(edited))
+
+    def test_an_added_line_hidden_behind_a_unicode_line_separator_is_seen(self):
+        edited = REAL_TEST + "\u2028ContactTest.test_x = lambda self: None\n"
+        self.assert_stopped_for_a_person(self.break_the_feature_and_edit_the_test(edited.encode()))
+
+    def test_a_blank_line_added_inside_a_test_needs_a_person(self):
+        # A blank line can sit inside a multi-line expected value, so it is not exempt.
+        edited = REAL_TEST.replace("class ContactTest", "\nclass ContactTest")
+        self.assert_stopped_for_a_person(self.break_the_feature_and_edit_the_test(edited.encode()))
+
+    def test_the_real_contact_test_catches_the_break_when_left_alone(self):
+        self.land_a_real_contact_test()
+        self.write("src/contact/form.py", "x = 2\n")
+        self.commit()
+        report = cfm.check("main", "features.toml", run=True)
+        self.assertEqual([f.split(":")[0] for f in report.failures], ["PROOF-FAILED"])
+
+    def test_a_changed_binary_test_file_needs_a_person(self):
+        Path("tests/golden.bin").write_bytes(b"\x00\x01expected 1")
+        self.commit("golden file")
+        self.land()
+        Path("tests/golden.bin").write_bytes(b"\x00\x01expected 2")
+        self.commit()
+        self.assertEqual(self.codes(), ["TEST-EDITED"])
+
+    def test_a_test_file_changed_with_no_line_change_needs_a_person(self):
+        # Git shows no lines for a mode change. A changed test file that shows nothing must not pass unseen.
+        sh("git", "update-index", "--chmod=+x", "tests/check_contact.py")
+        sh("git", "commit", "-q", "-m", "mode only")
+        report = cfm.check("main", "features.toml")
+        self.assertEqual(len(report.failures), 1)
+        self.assertIn("TEST-EDITED", report.failures[0])
+        self.assertIn("no line change", report.failures[0])
+
+    def test_removing_an_assertion_that_looks_like_a_skip_marker_needs_a_person(self):
+        self.write("tests/check_contact.py", "print('ok')\nassert not form.skip\n")
+        self.commit("assertion that mentions skip")
+        self.land()
+        self.write("tests/check_contact.py", "print('ok')\n")
+        self.commit()
+        self.assertEqual(self.codes(), ["TEST-EDITED"])
+
+    def test_removing_a_skip_written_inside_a_line_needs_a_person(self):
+        # Only a whole marker line, such as a decorator, is safe to remove unseen. This edit changes a line of code.
+        self.write("tests/check_contact.py", "print('ok')\ntest_x = unittest.skip('later')(f)\n")
+        self.commit("inline skip")
+        self.land()
+        self.write("tests/check_contact.py", "print('ok')\ntest_x = (f)\n")
+        self.commit()
+        self.assertEqual(self.codes(), ["TEST-EDITED"])
+
+    def test_an_added_skip_marker_stops_the_proofs(self):
+        self.write("src/contact/form.py", "x = 2\n")
+        self.write("tests/check_contact.py", "print('ok')\nit.skip('later', fn)\n")
+        self.commit()
+        report = cfm.check("main", "features.toml", run=True)
+        self.assertEqual([f.split(":")[0] for f in report.failures], ["TEST-WEAKENED"])
+        self.assertEqual(report.proofs, [])
+
+    def test_coloured_git_output_does_not_hide_an_added_line(self):
+        sh("git", "config", "color.ui", "always")
+        self.write("tests/check_contact.py", "print('ok')\nprint('another check')\n")
+        self.commit()
+        self.assertEqual(self.codes(), ["TEST-EDITED"])
+
+    def test_a_new_test_file_is_fine(self):
+        self.write("tests/check_more.py", "print('another check')\n")
+        self.commit()
+        report = cfm.check("main", "features.toml")
+        self.assertEqual(report.failures, [])
+        # It passes, but a new file can still change how existing tests run, so the report names it for the reader.
+        self.assertTrue(any("tests/check_more.py" in note for note in report.notes))
+
+    def test_approval_covers_added_test_lines(self):
+        self.write("tests/check_contact.py", "print('ok')\nprint('another check')\n")
+        self.commit()
+        self.assertEqual(self.codes(promises_approved=True), [])
+
+    def test_worktree_mode_sees_an_uncommitted_added_test_line(self):
+        self.write("tests/check_contact.py", "print('ok')\nprint('another check')\n")
         self.assertEqual(self.codes(), [])
+        self.assertEqual(self.codes(worktree=True), ["TEST-EDITED"])
 
     def test_removing_a_skip_marker_is_fine(self):
         self.write("tests/check_contact.py", "print('ok')\n@unittest.skip('later')\ndef test_x(): pass\n")
