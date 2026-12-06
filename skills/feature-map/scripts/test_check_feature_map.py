@@ -295,6 +295,15 @@ class FeatureMapTest(unittest.TestCase):
         self.commit()
         self.assertEqual(self.codes(), ["TEST-EDITED"])
 
+    def test_a_test_file_changed_with_no_line_change_needs_a_person(self):
+        # Git shows no lines for a mode change. A changed test file that shows nothing must not pass unseen.
+        sh("git", "update-index", "--chmod=+x", "tests/check_contact.py")
+        sh("git", "commit", "-q", "-m", "mode only")
+        report = cfm.check("main", "features.toml")
+        self.assertEqual(len(report.failures), 1)
+        self.assertIn("TEST-EDITED", report.failures[0])
+        self.assertIn("no line change", report.failures[0])
+
     def test_removing_an_assertion_that_looks_like_a_skip_marker_needs_a_person(self):
         self.write("tests/check_contact.py", "print('ok')\nassert not form.skip\n")
         self.commit("assertion that mentions skip")

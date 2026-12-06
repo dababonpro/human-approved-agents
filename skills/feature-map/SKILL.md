@@ -5,7 +5,7 @@ description: "Procedure for keeping a repo's important features from regressing,
 
 # Feature map
 
-Tests that pass show the checked behaviour still works. They do not show which behaviour matters, or whether this change touched it. A feature map records both in a file the repo owns. It also flags a deleted or skipped test, and any change to an existing test file, for a person. It does not read a new test file, which can still replace or patch an existing test. It does not judge the change, and its skip patterns are a tripwire, not a defence.
+Tests that pass show the checked behaviour still works. They do not show which behaviour matters, or whether this change touched it. A feature map records both in a file the repo owns. It also flags a deleted or skipped test, and any change to an existing test file, for a person. In a new test file it looks only for skip markers, and a new file can still replace or patch an existing test. It does not judge the change, and its skip patterns are a tripwire, not a defence.
 
 Each entry says what must stay true, where the code lives, and what proves it. A script then matches a change to its features, runs their proof, and fails on gaps. No feature map replaces reading the code. It catches broken promises, not poor design.
 
@@ -60,7 +60,7 @@ Report which features were touched, their promises, which proofs ran, and the re
 
 ## Rules
 
-- **An agent never weakens the map to get a pass.** Removing a promise, narrowing a code path, changing or adding a proof, changing settings, or skipping or deleting a test, or changing an existing test file in any way, all need a person. Adding a promise or a code path is fine. A new test file passes the check, but the check does not read it, so the report names it and a person should. A new test added to an existing file needs a person, because the check cannot tell it from a line that switches a test off. A new proof needs a person because it runs unreviewed. Passing tests can be reached by removing what they check, so the check treats that as the failure.
+- **An agent never weakens the map to get a pass.** Removing a promise, narrowing a code path, changing or adding a proof, changing settings, or skipping or deleting a test, or changing an existing test file in any way, all need a person. Adding a promise or a code path is fine. A new test file passes the check, which looks in it only for skip markers, so the report names it for a person to read. A new test added to an existing file needs a person, because the check cannot tell it from a line that switches a test off. A new proof needs a person because it runs unreviewed. Passing tests can be reached by removing what they check, so the check treats that as the failure.
 - **Change a promise on purpose, never by accident.** If the requested work really changes the behaviour, say which promise changes and get approval first.
 - **Add a promise when you fix a regression.** Each repeat bug adds one line and one proof. Put the new test in a new file, or expect the check to ask for a person. That is how the map grows, rather than by a big documentation effort.
 - **Enforce it in CI, not only locally.** Run the check on every pull request and make it required. Protect `features.toml`, the tests and the check itself with required code-owner review. See `references/ci.md`. Without that, a person can see these changes only if they look.

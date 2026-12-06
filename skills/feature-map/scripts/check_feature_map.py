@@ -269,7 +269,7 @@ def check(base, map_path, worktree=False, run=False, promises_approved=False):
         if is_test and status in ("D", "T"):
             needs_person(report, promises_approved, "TEST-REMOVED", f"{file} was deleted, moved or replaced")
         if is_test and status == "A":
-            report.notes.append(f"New test file, not checked: {file}. Read it, because a new file can still change how existing tests run.")
+            report.notes.append(f"New test file, checked only for skip markers: {file}. Read it, because a new file can still change how existing tests run.")
         if is_test and status not in ("D", "T"):
             added, removed = diff_lines(base, worktree, file)
             markers = [ln for ln in added if any(re.search(p, ln) for p in skip_patterns)]
@@ -281,7 +281,7 @@ def check(base, map_path, worktree=False, run=False, promises_approved=False):
             # through is removing a whole skip marker line, which only makes a test run again.
             no_lines = not added and not removed
             removed = [ln for ln in removed if not is_marker_line(ln, skip_patterns)]
-            if status != "M":
+            if status == "A":
                 pass
             elif removed:
                 needs_person(report, promises_approved, "TEST-EDITED", f"{file}: existing test lines changed or removed")
