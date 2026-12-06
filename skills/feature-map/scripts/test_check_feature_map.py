@@ -33,6 +33,18 @@ code = ["src/billing.py"]
 proof = ["python -c \\"raise SystemExit(3)\\""]
 """
 
+REAL_TEST = """import sys
+import unittest
+
+sys.path.insert(0, "src/contact")
+import form
+
+
+class ContactTest(unittest.TestCase):
+    def test_x(self):
+        self.assertEqual(form.x, 1)
+"""
+
 
 def sh(*args):
     subprocess.run(args, check=True, capture_output=True)
@@ -212,10 +224,68 @@ class FeatureMapTest(unittest.TestCase):
         self.commit()
         self.assertEqual(self.codes(), ["TEST-EDITED"])
 
-    def test_adding_a_test_is_fine(self):
+    def test_adding_lines_to_an_existing_test_file_needs_a_person(self):
+        # Until 2026-12-06 this passed as "adding a test is fine". An added line can switch a test off, so it no longer does.
         self.write("tests/check_contact.py", "print('ok')\nprint('another check')\n")
         self.commit()
+        self.assertEqual(self.codes(), ["TEST-EDITED"])
+
+    def land_a_real_contact_test(self):
+        """Put a proof on main that really checks the feature, run by a command that imports the test file."""
+        self.write("features.toml", MAP.replace("python tests/check_contact.py", "python -m unittest tests.check_contact"))
+        self.write("tests/check_contact.py", REAL_TEST)
+        self.commit("real test")
+        sh("git", "checkout", "-q", "main")
+        sh("git", "merge", "-q", "work")
+        sh("git", "checkout", "-q", "work")
+
+    def test_a_line_inserted_above_a_check_needs_a_person_and_proofs_do_not_run(self):
+        self.land_a_real_contact_test()
+        self.write("src/contact/form.py", "x = 2\n")
+        self.write("tests/check_contact.py", REAL_TEST.replace("        self.assertEqual", "        return\n        self.assertEqual"))
+        self.commit()
+        report = cfm.check("main", "features.toml", run=True)
+        self.assertEqual([f.split(":")[0] for f in report.failures], ["TEST-EDITED"])
+        self.assertEqual(report.proofs, [])
+
+    def test_a_line_appended_to_a_test_file_needs_a_person_and_proofs_do_not_run(self):
+        self.land_a_real_contact_test()
+        self.write("src/contact/form.py", "x = 2\n")
+        self.write("tests/check_contact.py", REAL_TEST + "ContactTest.test_x = lambda self: None\n")
+        self.commit()
+        report = cfm.check("main", "features.toml", run=True)
+        self.assertEqual([f.split(":")[0] for f in report.failures], ["TEST-EDITED"])
+        self.assertEqual(report.proofs, [])
+
+    def test_the_real_contact_test_catches_the_break_when_left_alone(self):
+        self.land_a_real_contact_test()
+        self.write("src/contact/form.py", "x = 2\n")
+        self.commit()
+        report = cfm.check("main", "features.toml", run=True)
+        self.assertEqual([f.split(":")[0] for f in report.failures], ["PROOF-FAILED"])
+
+    def test_a_new_test_file_is_fine(self):
+        self.write("tests/check_more.py", "print('another check')\n")
+        self.commit()
+        report = cfm.check("main", "features.toml")
+        self.assertEqual(report.failures, [])
+        # It passes, but a new file can still change how existing tests run, so the report names it for the reader.
+        self.assertTrue(any("tests/check_more.py" in note for note in report.notes))
+
+    def test_adding_only_blank_lines_to_a_test_is_fine(self):
+        self.write("tests/check_contact.py", "\nprint('ok')\n\n")
+        self.commit()
         self.assertEqual(self.codes(), [])
+
+    def test_approval_covers_added_test_lines(self):
+        self.write("tests/check_contact.py", "print('ok')\nprint('another check')\n")
+        self.commit()
+        self.assertEqual(self.codes(promises_approved=True), [])
+
+    def test_worktree_mode_sees_an_uncommitted_added_test_line(self):
+        self.write("tests/check_contact.py", "print('ok')\nprint('another check')\n")
+        self.assertEqual(self.codes(), [])
+        self.assertEqual(self.codes(worktree=True), ["TEST-EDITED"])
 
     def test_removing_a_skip_marker_is_fine(self):
         self.write("tests/check_contact.py", "print('ok')\n@unittest.skip('later')\ndef test_x(): pass\n")

@@ -31,6 +31,7 @@ owner = "DababonPro"
 must_stay_true = [
     "A file that belongs to no feature fails the check",
     "A deleted or skipped test fails the check",
+    "A line changed, removed or added in an existing test file fails the check, and its proofs do not run",
     "A weakened map fails the check and its proofs do not run",
 ]
 code = ["skills/feature-map/**"]

@@ -245,15 +245,25 @@ def check(base, map_path, worktree=False, run=False, promises_approved=False):
         is_test = matches(file, test_paths)
         if is_test and status in ("D", "T"):
             needs_person(report, promises_approved, "TEST-REMOVED", f"{file} was deleted, moved or replaced")
+        if is_test and status == "A":
+            report.notes.append(f"New test file, not checked: {file}. Read it, because a new file can still change how existing tests run.")
         if is_test and status not in ("D", "T"):
+            added = []
             for line in diff_lines(base, worktree, file, "+"):
                 if any(re.search(p, line) for p in skip_patterns):
                     needs_person(report, promises_approved, "TEST-WEAKENED", f"{file}: skip or focus marker added: {line.strip()}")
+                elif line.strip():
+                    added.append(line)
             # Removing a skip marker or a blank line strengthens a test or changes nothing, so it needs no person.
             removed = [ln for ln in diff_lines(base, worktree, file, "-")
                        if ln.strip() and not any(re.search(p, ln) for p in skip_patterns)]
             if status == "M" and removed:
                 needs_person(report, promises_approved, "TEST-EDITED", f"{file}: existing test lines changed or removed")
+            # A line added to an existing test file can switch a test off: an early return above an assert, or a
+            # later definition that replaces an earlier one. Where the line lands does not tell these apart from a
+            # new test, so any added line needs a person. A new test file does not.
+            elif status == "M" and added:
+                needs_person(report, promises_approved, "TEST-EDITED", f"{file}: lines added to an existing test file")
         owners = [f for f in features if matches(file, f["code"])]
         if is_test and not owners and status != "D":
             owners = features

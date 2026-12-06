@@ -10,4 +10,5 @@ An honest list of what the check does not catch, so nobody mistakes a green resu
 - **Untracked test files.** With `--worktree`, a skip marker in a new untracked test is not read. CI sees it after commit.
 - **Timeouts.** A proof's child process can outlive the script's timeout, so set a job timeout in CI.
 - **The check script itself.** A change can edit it, which is why CI runs the base branch's copy, and code owners protect it.
-- **Noise.** Any edited test line needs a person. That is deliberate, and it costs reviewer time.
+- **A new test file that reaches into an old one.** A new test file passes. If a proof discovers a whole folder, a new file there can import an existing test and replace it, and the proof then passes with the feature broken. The check prints a note naming each new test file. Read those files.
+- **Noise.** Any line changed, removed or added in an existing test file needs a person, so a new test in an existing file does too. That is deliberate, and it costs reviewer time. A new test in a new file passes.
