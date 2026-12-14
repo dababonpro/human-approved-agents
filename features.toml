@@ -38,6 +38,17 @@ code = ["skills/feature-map/**"]
 proof = ["python -m unittest discover -s skills/feature-map/scripts -p \"test_*.py\""]
 
 [[feature]]
+id = "seo-skill"
+owner = "DababonPro"
+must_stay_true = [
+    "The skill has a name and description",
+    "Every relative link in the skill resolves",
+    "The skill says which rules rest on vendor documentation and which on one site's experience",
+]
+code = ["skills/seo-geo-aeo/**"]
+proof = ["python tools/check_agent_files.py", "python tools/check_links.py"]
+
+[[feature]]
 id = "harness"
 owner = "DababonPro"
 must_stay_true = ["The harness loads its scenarios and finds the templates and skills"]
