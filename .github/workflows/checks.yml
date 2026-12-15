@@ -21,6 +21,8 @@ jobs:
           python-version: "3.12"
       - name: Feature map check script tests
         run: python -m unittest discover -s skills/feature-map/scripts -p "test_*.py"
+      - name: Session handover script tests
+        run: python -m unittest discover -s skills/session-handover/scripts -p "test_*.py"
       - name: Links
         run: python tools/check_links.py
       - name: Agent files

@@ -3,7 +3,7 @@
 [settings]
 mapped_paths = ["playbook/**", "templates/**", "skills/**", "testing/harness/harness/**"]
 ignore = ["templates/examples/**"]
-test_paths = ["skills/feature-map/scripts/test_*.py", "tools/*.py"]
+test_paths = ["skills/feature-map/scripts/test_*.py", "skills/session-handover/scripts/test_*.py", "tools/*.py"]
 
 [[feature]]
 id = "guide"
