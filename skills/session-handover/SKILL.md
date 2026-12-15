@@ -122,11 +122,11 @@ It reads token counts, the model name and the time of the last reply from the se
 }
 ```
 
-Change the path if the folder is somewhere else, and write it in full if your shell does not expand `~`.
+Change the path if the folder is somewhere else, and write it in full if your shell does not expand `~`. Use `python3` where `python` is not a command: if the command is missing, the hook does nothing and gives no sign.
 
 **Set it for how you pay.** The top of `thread_nudge.py` has the settings:
 
-- `CACHE_MINUTES` and `CACHE_WRITE_MULTIPLIER` are 60 and 2.0, for the one-hour cache. With an API key, a cloud provider or usage past the plan limit, set them to 5 and 1.25.
+- `CACHE_MINUTES` and `CACHE_WRITE_MULTIPLIER` are 60 and 2.0, for the one-hour cache. With an API key, a cloud provider or usage past the plan limit, set them to 5 and 1.25. The hold then applies after any pause of five minutes or more on a large thread.
 - `INPUT_PRICE` holds list prices as read on 15 December 2026. Prices change, so check the pricing page and edit the table. A model that is not in the table gets a warning with no dollar figure.
 - On a subscription, the dollar figure is what the same tokens would cost at API list price. It is not what you are billed.
 
@@ -134,7 +134,7 @@ Change the path if the folder is somewhere else, and write it in full if your sh
 
 - **Vendor documentation,** read 15 December 2026. Cache lifetimes and write prices: [prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) and [pricing](https://platform.claude.com/docs/en/about-claude/pricing). Which lifetime Claude Code uses: [Claude Code prompt caching](https://code.claude.com/docs/en/prompt-caching). When auto-compact acts: [model configuration](https://code.claude.com/docs/en/model-config). Hook input, output and settings: [hooks](https://code.claude.com/docs/en/hooks). Where transcripts are kept: [the `.claude` directory](https://code.claude.com/docs/en/claude-directory). The hooks page does not say that a `Stop` hook's `systemMessage` is shown, only that the field is a warning shown to the user in general.
 - **One person's measurement.** The figures come from one month of one person's sessions at API list prices: about a quarter of one workspace's spend was rewrites after more than an hour idle, and about a seventh was re-reading context beyond 200k tokens. That is one person and one month. Your share may be very different.
-- **What has been seen working.** The maintainer saw the `Stop` warning line in the Claude desktop app, on one machine. The idle hold has only been simulated in the unit tests and has not been seen live. The scripts read the transcript's format as it was on 15 December 2026, which is not a documented interface and may change.
+- **What has been seen working.** The maintainer saw the `Stop` warning line in the Claude desktop app, with an earlier private version of this hook. The idle hold has only been simulated, not seen live. The published script differs in its settings, state folder and wording. It has been run by hand, with made-up input on standard input, and not yet as a live hook. The scripts read the transcript's format as it was on 15 December 2026, which is not a documented interface and may change.
 - **Not yet tried widely.** This skill has not yet been through many real handovers, and nobody has measured what it saves.
 
 ---

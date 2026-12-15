@@ -159,7 +159,7 @@ def decide(payload: dict, now: datetime | None = None) -> dict:
             return {}
         return {"systemMessage": (
             f"Thread size: {size} ({model}). Every new message re-reads all of it, and coming back after "
-            f"{_idle(CACHE_MINUTES)} idle rewrites it{money}. Before you leave this thread for a while, ask for "
+            f"{CACHE_MINUTES} minutes idle rewrites it{money}. Before you leave this thread for a while, ask for "
             "a handover and continue in a new session."
         )}
 
