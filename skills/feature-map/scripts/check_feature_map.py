@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tomllib
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 
 DEFAULT_MAP = "features.toml"
@@ -58,6 +59,7 @@ def git(*args, check=True):
     return result
 
 
+@lru_cache(maxsize=512)
 def glob_to_regex(pattern):
     """Gitignore-style globs: ** crosses folders, * and ? stay inside one."""
     out, i = "", 0
@@ -308,7 +310,7 @@ def check(base, map_path, worktree=False, run=False, promises_approved=False):
             report.fail("NO-PROMISE", f"{feature['id']} has no must_stay_true lines")
 
     if run:
-        if any(f.startswith(("MAP-WEAKENED", "STALE-MAP", "TEST-EDITED", "TEST-WEAKENED")) for f in report.failures):
+        if any(f.startswith(("MAP-WEAKENED", "STALE-MAP", "TEST-EDITED", "TEST-REMOVED", "TEST-WEAKENED")) for f in report.failures):
             report.notes.append("Proofs not run, because the map or a test file failed a check.")
         else:
             run_proofs(touched, settings, report)

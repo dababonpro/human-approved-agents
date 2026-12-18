@@ -43,7 +43,7 @@ Use this when the old thread has been idle for longer than its cache lasts. Do n
    python <this skill's folder>/scripts/session_digest.py --latest --cwd <the folder that session ran in>
    ```
 
-   It prints where the session ran, how large it was, the first and most recent requests, the last replies, the files it wrote and its commits, pushes and pull requests. Tool output, images and subagent threads are left out.
+   The [digest script](scripts/session_digest.py) caps output at 16,000 characters by default. Add `--max-chars 4000` for a shorter digest. It keeps the first request and up to eight recent requests, three replies, 60 file paths and 25 attempted Git or pull request commands. Short commit subjects may appear. Push arguments, tool results, images and subagent threads are omitted. Review the text for private details before sharing it.
 2. **Treat the digest as what was said, not what is true.** Check the files and the repository now, as in step 1 of the warm path.
 3. **Ask the user only for what neither the digest nor the disk can answer,** in one message.
 4. **Write the note** from the template, tell the user where it is, and carry on with the next step in this session.
