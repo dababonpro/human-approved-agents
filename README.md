@@ -14,7 +14,7 @@ A free playbook, templates and agent skills for small teams putting AI agents to
 | | |
 |---|---|
 | **For** | Teams of 5 to 50 people with no governance committee and no platform budget, whose people already use coding or office agents |
-| **You get** | A guide, six fill-in templates, six agent skills, and a test harness |
+| **You get** | A guide, seven fill-in templates, six agent skills, and a test harness |
 | **First step** | One afternoon on one lower-risk project: about four hours, reading and drafting only, in a test environment |
 | **Costs** | Free. Guide and templates under CC BY 4.0, skills and code under MIT |
 | **Not covered** | Multi-agent systems, agents that control a desktop or browser, agents that talk to customers on their own, and agents that decide about people |
@@ -95,7 +95,7 @@ There is no level above 3. Agents that choose their own work with nobody supervi
 
 ```text
 playbook/      The guide, a short brief for leaders, how strong the evidence is for each default, and how it maps to IMDA, NIST and ASEAN
-templates/     Agent rules, inventory, approval matrix, risk card, incident runbook, launch checklist, filled-in examples
+templates/     Agent rules, inventory, approval matrix, risk card, incident runbook, launch checklist, review instructions, filled-in examples
 skills/        setup-playbook, setup-agent-rules, preview-then-execute, verify-the-result, session-handover, feature-map, seo-geo-aeo
 testing/       The test plan, the dated results, and the harness that produced them
 ```
