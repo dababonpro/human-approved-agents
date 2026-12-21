@@ -12,7 +12,7 @@ Run three passes on every pull request and tag each finding with its pass:
 
 - **Bugs:** logic errors, broken edge cases, silent failures, and subtle regressions.
 - **Security:** injection risks, authentication or permission gaps, secrets, or personal data in logs or error messages.
-- **Compliance:** the change matches the agreed plan or `[ticket/issue ID]`, `AGENTS.md`, and `[project design rules]`.
+- **Compliance:** the change matches the agreed plan or the ticket linked to the current pull request, `AGENTS.md`, and `[project design rules]`.
 
 ## Important vs. nit
 
@@ -31,7 +31,7 @@ Report at most five nits per pull request. Summarise any remaining nits as a cou
 ## Keep rules in step
 
 - Flag when a change makes `AGENTS.md`, a skill, or `[features.toml]` out of date.
-- When review catches the same mistake a second time, add the rule—or a deterministic check (see section 16 of the playbook)—in the same pull request instead of leaving another comment.
+- When you catch the same mistake a second time, ask the author to add a rule to `AGENTS.md` or a deterministic check in the same pull request (see section 16 of the playbook). Only edit the branch yourself if a person explicitly authorises that change.
 
 ## Monthly tuning
 
